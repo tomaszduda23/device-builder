@@ -17,3 +17,10 @@ BUILD_FILES: tuple[str, ...] = (
     ".pioenvs/{name}/zephyr/app_update.bin",
     ".pioenvs/{name}/zephyr/zephyr.elf",
 )
+
+# MCUboot and the signed app, which the CMSIS-DAP install writes on SDK 3.4+
+# MCUboot builds; MCUboot's ``zephyr.hex`` shares the app's basename.
+NESTED_FILES: tuple[str, ...] = (
+    ".pioenvs/{name}/mcuboot/zephyr/zephyr.hex",
+    ".pioenvs/{name}/zephyr/zephyr/zephyr.signed.hex",
+)

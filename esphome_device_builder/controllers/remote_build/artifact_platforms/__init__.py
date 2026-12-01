@@ -1,7 +1,9 @@
 """Per-platform build-tree inclusion lists for the remote-build artifact tarball.
 
 Each module exposes ``TARGET_PLATFORM`` and ``BUILD_FILES``
-(build-relative paths with ``{name}`` substitution). The
+(build-relative paths with ``{name}`` substitution), and may expose
+``NESTED_FILES``: files packed at their full path even when their basename
+repeats another member's, which the flash-image reader skips. The
 libretiny variants re-export ``BUILD_FILES`` from
 :mod:`._libretiny`. ESP32 chip variants (``ESP32S3``,
 ``ESP32C3``, …) all fold to the ``esp32`` module.
@@ -9,6 +11,7 @@ libretiny variants re-export ``BUILD_FILES`` from
 
 from __future__ import annotations
 
+import re
 from functools import cache
 
 from ....definitions import load_platform_capabilities_index
@@ -31,6 +34,28 @@ def _by_target() -> dict[str, tuple[str, ...]]:
     for variant in load_platform_capabilities_index().esp32_variants:
         by_target.setdefault(variant.lower(), esp32.BUILD_FILES)
     return by_target
+
+
+def nested_files_for_platform(target_platform: str) -> tuple[str, ...]:
+    """Return NESTED_FILES for *target_platform*; empty when it ships none."""
+    key = normalize_platform(target_platform.lower())
+    module = next((m for m in _PLATFORMS if m.TARGET_PLATFORM.lower() == key), None)
+    return getattr(module, "NESTED_FILES", ())
+
+
+def is_nested_member(arcname: str) -> bool:
+    """Whether *arcname* is one of any platform's NESTED_FILES."""
+    return any(pattern.fullmatch(arcname) for pattern in _nested_patterns())
+
+
+@cache
+def _nested_patterns() -> tuple[re.Pattern[str], ...]:
+    """Compile every platform's NESTED_FILES, ``{name}`` matching one path segment."""
+    return tuple(
+        re.compile(re.escape(template).replace(re.escape("{name}"), "[^/]+"))
+        for module in _PLATFORMS
+        for template in getattr(module, "NESTED_FILES", ())
+    )
 
 
 def build_files_for_platform(target_platform: str) -> tuple[str, ...]:

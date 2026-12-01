@@ -1507,6 +1507,25 @@ def test_read_artifacts_tarball_rejects_duplicate_basename() -> None:
         read_artifacts_tarball(buf.getvalue())
 
 
+def test_read_artifacts_tarball_skips_nested_mcuboot_hex() -> None:
+    """MCUboot's zephyr.hex, kept at its full path, does not clash with the app's zephyr.hex."""
+    idedata_bytes = json.dumps({"extra": {"flash_images": []}}).encode("utf-8")
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for name, payload in (
+            ("idedata.json", idedata_bytes),
+            (".pioenvs/a/firmware.bin", b"FIRM"),
+            (".pioenvs/a/zephyr/zephyr.hex", b"APP"),
+            (".pioenvs/a/mcuboot/zephyr/zephyr.hex", b"MCUBOOT"),
+        ):
+            info = tarfile.TarInfo(name=name)
+            info.size = len(payload)
+            tar.addfile(info, io.BytesIO(payload))
+
+    _, images = read_artifacts_tarball(buf.getvalue())
+    assert images["zephyr.hex"] == b"APP"
+
+
 def test_read_artifacts_tarball_surfaces_malformed_tarball_as_unpack_error() -> None:
     """A corrupt gzip / tar header → ``UnpackArtifactsError`` (not a tarfile traceback)."""
     with pytest.raises(UnpackArtifactsError, match="is malformed"):

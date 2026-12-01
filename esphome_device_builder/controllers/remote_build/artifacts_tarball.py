@@ -77,7 +77,11 @@ from ...helpers.validated_config_cache import (
     find_validated_cache,
     member_name_for,
 )
-from .artifact_platforms import build_files_for_platform
+from .artifact_platforms import (
+    build_files_for_platform,
+    is_nested_member,
+    nested_files_for_platform,
+)
 
 if TYPE_CHECKING:
     from .peer_link_client import DownloadArtifactsResult
@@ -243,6 +247,10 @@ def _collect_pack_members(  # noqa: C901
 
     for template in build_files:
         _maybe_add(template.format(name=storage.name))
+    for template in nested_files_for_platform(target_platform):
+        rel = template.format(name=storage.name)
+        if (build_path / rel).is_file():
+            members.append((rel, build_path / rel))
 
     # Every file ``get_download_types`` lists for this platform
     # must travel too so the offloader's ``firmware/get_binaries``
@@ -448,8 +456,9 @@ def _walk_artifacts_members(
                 payload, label="idedata.json", error_cls=UnpackArtifactsError
             )
             continue
-        if member.name in _METADATA_MEMBERS:
-            # storage.json + platformio.ini are materialiser-only.
+        if member.name in _METADATA_MEMBERS or is_nested_member(member.name):
+            # storage.json + platformio.ini, and files kept at their full path
+            # (MCUboot's zephyr.hex), are materialiser-only.
             continue
         basename = Path(member.name).name
         if basename in image_bytes_by_name:

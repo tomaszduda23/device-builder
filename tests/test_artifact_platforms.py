@@ -20,7 +20,9 @@ from esphome_device_builder.controllers.remote_build.artifact_platforms import (
     bk72xx,
     build_files_for_platform,
     esp32,
+    is_nested_member,
     ln882x,
+    nested_files_for_platform,
     rtl87xx,
 )
 from esphome_device_builder.definitions import EMPTY_PLATFORM_CAPABILITIES
@@ -178,3 +180,16 @@ def test_nrf52_includes_zephyr_app_update() -> None:
     """nrf52 component reads app_update.bin from .pioenvs/<name>/zephyr/."""
     rendered = [f.format(name="locker") for f in build_files_for_platform("nrf52")]
     assert ".pioenvs/locker/zephyr/app_update.bin" in rendered
+
+
+def test_nrf52_ships_mcuboot_and_signed_app_at_their_full_paths() -> None:
+    """MCUboot's zephyr.hex and the signed app are nested files, matched one name segment deep."""
+    rendered = [f.format(name="locker") for f in nested_files_for_platform("nrf52")]
+    assert rendered == [
+        ".pioenvs/locker/mcuboot/zephyr/zephyr.hex",
+        ".pioenvs/locker/zephyr/zephyr/zephyr.signed.hex",
+    ]
+    assert all(is_nested_member(path) for path in rendered)
+    assert not is_nested_member(".pioenvs/locker/zephyr/zephyr.hex")
+    assert not is_nested_member(".pioenvs/a/b/mcuboot/zephyr/zephyr.hex")
+    assert nested_files_for_platform("esp32") == ()

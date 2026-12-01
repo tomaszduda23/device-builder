@@ -845,6 +845,29 @@ def test_materialise_sdk_nrf_round_trip_without_pio_metadata(
         assert not resolve_idedata_path("kitchen.yaml", name="kitchen").exists()
 
 
+def test_materialise_sdk_nrf_keeps_mcuboot_hex_beside_the_app_hex(
+    paired_roots: tuple[Path, Path],
+) -> None:
+    """MCUboot's zephyr.hex and the signed app round-trip beside the app's same-named zephyr.hex."""
+    receiver_root, offloader_root = paired_roots
+    files = {
+        ".pioenvs/kitchen/zephyr/zephyr.hex": b"APP",
+        ".pioenvs/kitchen/mcuboot/zephyr/zephyr.hex": b"MCUBOOT",
+        ".pioenvs/kitchen/zephyr/zephyr/zephyr.signed.hex": b"SIGNED",
+    }
+    tarball = _pack_in_tmp(
+        receiver_root,
+        target_platform="NRF52",
+        toolchain="sdk-nrf",
+        platformio_ini=False,
+        extra_build_files=files,
+    )
+    build_path = _materialise_in_tmp(tarball, offloader_root)
+
+    for rel, payload in files.items():
+        assert (build_path / rel).read_bytes() == payload, rel
+
+
 def test_materialise_native_idf_round_trip_without_pio_metadata(
     paired_roots: tuple[Path, Path],
 ) -> None:
